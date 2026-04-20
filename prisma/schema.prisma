@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  avatarUrl     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  events        Event[]
+}
+
+model Event {
+  id               String   @id @default(uuid())
+  slug             String   @unique
+  organizerId      String
+  organizer        User     @relation(fields: [organizerId], references: [id])
+  
+  eventName        String
+  hostNames        String
+  eventType        String   // "wedding" | "graduation" | "party" | "other"
+  startsAtISO      DateTime
+  durationMinutes  Int?
+  maxAttendees     Int?
+  timezone         String
+  coverImageUrl    String?
+  welcomeMessage   String?
+  
+  // Security
+  invitationAccess String   @default("magic-link") // "magic-link" | "anyone-with-link"
+  pinHash          String?  
+
+  // Stream Config
+  streamState      String   @default("pre") // "pre" | "live" | "ended"
+  livePlaybackId   String?  
+  replayPlaybackId String?
+  streamKey        String?  
+  
+  // Relations
+  guests           Guest[]
+  messages         Message[]
+  galleryItems     EventGalleryItem[]
+  giftRegistry     GiftRegistry[]
+  metrics          EventMetric?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Guest {
+  id         String   @id @default(uuid())
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id])
+  
+  name       String
+  email      String?
+  phone      String?
+  
+  status     String   @default("invited") // "invited" | "opened" | "watching" | "watched"
+  magicToken String?  @unique 
+  
+  openedAt   DateTime?
+  revokedAt  DateTime? 
+
+  createdAt  DateTime @default(now())
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id])
+  
+  guestId    String?  
+  name       String   
+  text       String
+  isHidden   Boolean  @default(false) 
+  
+  createdAt  DateTime @default(now())
+}
+
+model GiftRegistry {
+  id        String  @id @default(uuid())
+  eventId   String
+  event     Event   @relation(fields: [eventId], references: [id])
+  
+  label     String
+  url       String
+  platform  String  // "amazon" | "zola" | "custom"
+}
+
+model EventMetric {
+  id               String @id @default(uuid())
+  eventId          String @unique
+  event            Event  @relation(fields: [eventId], references: [id])
+  
+  peakConcurrent   Int    @default(0)
+  avgWatchMinutes  Int    @default(0)
+  giftClicks       Int    @default(0)
+}
+
+model EventGalleryItem {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id])
+
+  title         String
+  submittedBy   String
+  imageDataUrl   String
+
+  createdAt     DateTime @default(now())
+}
